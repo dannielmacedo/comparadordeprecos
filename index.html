@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Comparador de preços</title>
+<meta name="claude:search" content="Calculadora de supermercado que compara embalagens de tamanhos diferentes pelo preço por litro, quilo, unidade ou metro. A pessoa digita preço, tamanho e quantidade de cada opção e vê a mais barata, o preço de empate e o total para a quantidade que precisa. Visual de etiqueta de gôndola, amarelo e vermelho. Também: preço por unidade, custo-benefício, unit price calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..900&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ffd60a;--ink:#1a1400;--tag:#fff;--red:#cf1020;--hot:#cf1020;--line:#82754a;--soft:#5c5230;--bar:#d9cfa8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1d1700;--ink:#fff3c4;--tag:#30270a;--red:#a80d1a;--hot:#ff8a80;--line:#9a8c58;--soft:#d3c48c;--bar:#6a5c2a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1d1700;--ink:#fff3c4;--tag:#30270a;--red:#a80d1a;--hot:#ff8a80;--line:#9a8c58;--soft:#d3c48c;--bar:#6a5c2a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,Arial,sans-serif;overflow-x:clip}
+header,main{padding:24px max(16px,calc(50vw - 540px))}
+header{background:var(--red);color:#fff}
+h1{font-size:17px;font-weight:600;margin:0 0 10px}
+#win{font-size:clamp(32px,6vw,52px);line-height:1.05;font-weight:900;font-stretch:80%;margin:0;overflow-wrap:anywhere}
+#why{margin:10px 0 0;font-size:17px;min-height:1.45em}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+article{background:var(--tag);border-radius:6px;padding:16px;border:3px solid transparent}
+article.best{border-color:var(--red)}
+.top{display:flex;gap:8px}.top input{font-weight:700}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:end}
+label{font-size:14px;color:var(--soft);display:block}
+.q{display:flex;gap:6px}.q input{flex:1}.q select{flex:none;width:72px}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:5px;color:var(--ink)}
+input,select{width:100%;border:1px solid var(--line);background:transparent;padding:0 10px}option{background:var(--tag)}
+button{border:2px solid currentColor;background:transparent;padding:0 16px;font-weight:700;cursor:pointer}
+.x{border:0;padding:0;width:44px;flex:none;font-size:24px;font-weight:400}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.u{font-size:46px;font-weight:900;font-stretch:78%;line-height:1;margin:18px 0 8px;overflow-wrap:anywhere}.u small{font-size:18px;font-weight:600}
+.best .u{color:var(--hot)}
+.b{height:10px;background:var(--bar);border-radius:2px}.best .b{background:var(--red)}
+.n{margin:10px 0 0;min-height:2.9em}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:20px}
+.act label{color:var(--ink);flex:1 1 220px;max-width:300px}.act input{background:var(--tag)}
+#add{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style></head><body>
+<header><h1>Comparador de preços</h1><div aria-live="polite"><p id="win"></p><p id="why"></p></div></header>
+<main><div id="list"></div>
+<div class="act"><label>Quanto você vai usar? (<span id="nu">L</span>, opcional)<input id="need" inputmode="decimal" autocomplete="off" placeholder="Ex.: 2"></label>
+<button id="add">Adicionar opção</button><button id="clr">Limpar</button><button id="undo" hidden>Desfazer</button></div></main>
+<script>{
+const $=i=>document.getElementById(i),K='comparador-v1';
+const U={ml:['L',.001],L:['L',1],g:['kg',.001],kg:['kg',1],un:['un',1],m:['m',1]};
+const N={L:'litro',kg:'quilo',un:'unidade',m:'metro'};
+const num=s=>{s=String(s??'').replace(/[R$\s]/g,'');
+ if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');
+ else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+ return /^(\d+\.?\d*|\.\d+)$/.test(s)?+s:NaN};
+const R=(v,d=2)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:d,maximumFractionDigits:d});
+const Q=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:3});
+const blank=(u='L')=>({name:'',price:'',size:'',unit:u,packs:'1'});
+let S={need:'2',items:[{name:'Garrafa de 2 litros',price:'7,19',size:'2',unit:'L',packs:'1'},{name:'Garrafa de 500 ml',price:'1,69',size:'500',unit:'ml',packs:'1'}]},old=null;
+const ok=s=>s&&Array.isArray(s.items)&&s.items.length&&s.items.every(i=>i&&U[i.unit]);
+const nm=(x,i)=>x.name.trim()||'Opção '+(i+1);
+function calc(){
+ const r=S.items.map(x=>{const p=num(x.price),q=num(x.size)*num(x.packs)*U[x.unit][1];return p>0&&q>0?{b:U[x.unit][0],p,q,v:p/q}:null});
+ const base=(r.find(Boolean)||{b:U[S.items[0].unit][0]}).b,g=r.filter(o=>o&&o.b===base).sort((a,b)=>a.v-b.v);
+ return{r,base,g}}
+function out(){
+ const{r,base,g}=calc(),best=g[0],max=g.length?g[g.length-1].v:1,need=num(S.need),d=best&&best.v<1?4:2;
+ const tie=o=>Math.abs(o.v-best.v)<1e-9,ties=g.filter(tie).length,cmp=g.length>1;
+ $('nu').textContent=base;
+ let mt=Infinity;
+ r.forEach(o=>{if(o&&o.b===base&&need>0){o.k=Math.max(1,Math.ceil(need/o.q-1e-9));o.t=o.k*o.p;mt=Math.min(mt,o.t)}});
+ [...$('list').children].forEach((el,i)=>{const o=r[i],same=o&&o.b===base;
+  el.classList.toggle('best',!!(cmp&&same&&tie(o)));
+  const u=el.querySelector('.u'),n=el.querySelector('.n'),b=el.querySelector('.b');
+  u.textContent=o?R(o.v,o.v<1?4:2):'—';
+  if(o){const s=document.createElement('small');s.textContent=' por '+N[o.b];u.append(s)}
+  b.style.width=same?o.v/max*100+'%':'0';
+  let t=[];
+  if(!o)t.push('Preencha preço, tamanho e quantidade.');
+  else if(!same)t.push('Não dá para comparar '+N[o.b]+' com '+N[base]+'.');
+  else{if(cmp&&!tie(o))t.push('Só empata se custar '+R(best.v*o.q)+'.');
+   if(o.k)t.push('Para '+Q(need)+' '+base+': '+o.k+' × '+R(o.p)+' = '+R(o.t)+'.')}
+  n.textContent=t.join(' ')});
+ let w,y='';
+ if(!cmp){w='Preencha duas opções';y='Use a mesma medida: volume com volume, peso com peso.'}
+ else if(ties===g.length){w='Dá na mesma';y='Todas custam '+R(best.v,d)+' por '+N[base]+'.'}
+ else{const i=r.indexOf(best),nx=g.find(o=>!tie(o));
+  w=ties>1?'Empate entre '+ties+' opções':nm(S.items[i],i)+' compensa mais';
+  const pc=(1-best.v/nx.v)*100;
+  y=R(nx.v-best.v,d)+' a menos por '+N[base]+' ('+(pc<.1?'menos de 0,1':pc.toLocaleString('pt-BR',{maximumFractionDigits:1}))+'%) que '+(g.length>2?'a próxima opção.':'a outra.');
+  if(mt<Infinity&&!r.some(o=>o&&o.t!=null&&tie(o)&&o.t<=mt+1e-9)){const j=r.findIndex(o=>o&&o.t!=null&&o.t<=mt+1e-9);
+   y+=' Mas para usar só '+Q(need)+' '+base+', gasta menos levando '+nm(S.items[j],j)+': '+R(mt)+'.'}}
+ $('win').textContent=w;$('why').textContent=y;
+ try{localStorage.setItem(K,JSON.stringify(S))}catch{}
+}
+function draw(){
+ $('need').value=S.need;
+ $('list').innerHTML=S.items.map((x,i)=>`<article><div class="top"><input id="name${i}" data-k="name" aria-label="Nome da opção ${i+1}" placeholder="Opção ${i+1}" autocomplete="off"><button class="x" data-x="${i}" aria-label="Remover opção ${i+1}">×</button></div>
+<div class="f"><label>Preço (R$)<input id="price${i}" data-k="price" inputmode="decimal" autocomplete="off"></label><label>Embalagens por esse preço<input id="packs${i}" data-k="packs" inputmode="numeric" autocomplete="off"></label></div>
+<div class="f" style="grid-template-columns:1fr"><div><label for="size${i}">Tamanho de cada embalagem</label><div class="q"><input id="size${i}" data-k="size" inputmode="decimal" autocomplete="off"><select id="unit${i}" data-k="unit" aria-label="Medida">${Object.keys(U).map(u=>`<option>${u}</option>`).join('')}</select></div></div></div>
+<p class="u"></p><div class="b"></div><p class="n"></p></article>`).join('');
+ [...$('list').children].forEach((el,i)=>el.querySelectorAll('[data-k]').forEach(e=>e.value=S.items[i][e.dataset.k]));
+ $('undo').hidden=!old;out()}
+const keep=()=>old=JSON.stringify(S);
+$('list').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S.items[[...$('list').children].indexOf(e.target.closest('article'))][k]=e.target.value;out()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;keep();S.items.splice(+b.dataset.x,1);if(!S.items.length)S.items=[blank()];draw();$('undo').focus()});
+$('need').addEventListener('input',e=>{S.need=e.target.value;out()});
+$('add').onclick=()=>{S.items.push(blank(S.items[S.items.length-1].unit));draw();$('price'+(S.items.length-1)).focus()};
+$('clr').onclick=()=>{keep();const u=S.items[0].unit;S={need:'',items:[blank(u),blank(u)]};draw();$('price0').focus()};
+$('undo').onclick=()=>{if(old)S=JSON.parse(old);old=null;draw()};
+const start=d=>{let s=d&&d.S;if(!ok(s))try{s=JSON.parse(localStorage.getItem(K))}catch{}if(ok(s))S=s;draw()};
+const h=window.claude?.hot;h?.snapshot?.(()=>({S}));
+start(h?.data);
+try{h?.ready?.(start)}catch{}
+}</script></body></html>
