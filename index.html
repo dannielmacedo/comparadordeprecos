@@ -42,7 +42,7 @@ button{border:2px solid currentColor;background:transparent;padding:0 16px;font-
 const $=i=>document.getElementById(i),K='comparador-v1';
 const U={ml:['L',.001],L:['L',1],g:['kg',.001],kg:['kg',1],un:['un',1],m:['m',1]};
 const N={L:'litro',kg:'quilo',un:'unidade',m:'metro'};
-const num=s=>{s=String(s??'').replace(/[R$\s]/g,'');
+const num=s=>{s=String(s==null?'':s).replace(/[R$\s]/g,'');
  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');
  else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
  return /^(\d+\.?\d*|\.\d+)$/.test(s)?+s:NaN};
@@ -84,7 +84,7 @@ function out(){
   if(mt<Infinity&&!r.some(o=>o&&o.t!=null&&tie(o)&&o.t<=mt+1e-9)){const j=r.findIndex(o=>o&&o.t!=null&&o.t<=mt+1e-9);
    y+=' Mas para usar só '+Q(need)+' '+base+', gasta menos levando '+nm(S.items[j],j)+': '+R(mt)+'.'}}
  $('win').textContent=w;$('why').textContent=y;
- try{localStorage.setItem(K,JSON.stringify(S))}catch{}
+ try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
 }
 function draw(){
  $('need').value=S.need;
@@ -101,8 +101,8 @@ $('need').addEventListener('input',e=>{S.need=e.target.value;out()});
 $('add').onclick=()=>{S.items.push(blank(S.items[S.items.length-1].unit));draw();$('price'+(S.items.length-1)).focus()};
 $('clr').onclick=()=>{keep();const u=S.items[0].unit;S={need:'',items:[blank(u),blank(u)]};draw();$('price0').focus()};
 $('undo').onclick=()=>{if(old)S=JSON.parse(old);old=null;draw()};
-const start=d=>{let s=d&&d.S;if(!ok(s))try{s=JSON.parse(localStorage.getItem(K))}catch{}if(ok(s))S=s;draw()};
-const h=window.claude?.hot;h?.snapshot?.(()=>({S}));
-start(h?.data);
-try{h?.ready?.(start)}catch{}
+const start=d=>{let s=d&&d.S;if(!ok(s))try{s=JSON.parse(localStorage.getItem(K))}catch(e){}if(ok(s))S=s;draw()};
+const h=window.claude&&window.claude.hot;if(h&&h.snapshot)h.snapshot(()=>({S}));
+start(h&&h.data);
+try{if(h&&h.ready)h.ready(start)}catch(e){}
 }</script></body></html>
